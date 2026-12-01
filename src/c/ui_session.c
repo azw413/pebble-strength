@@ -245,7 +245,11 @@ static void finish_set(uint8_t actual) {
   // independent. Skip it if a previous set is still uploading or heap is tight —
   // that concurrent-upload moment is exactly when memory is scarce — and keep
   // the live fixed-axis count (near-identical for a normally-worn set).
-  if (!cur_timed() && !recorder_is_busy() && heap_bytes_free() > 9000) {
+  // Run the learned model whenever there's heap headroom for its ~5 KB scratch.
+  // (Dropped the earlier "recorder busy" skip: it made later sets fall back to
+  // the weaker fixed-axis counter — the push-up undercount — and the heap check
+  // plus the integer shell sort already cover the crash it guarded against.)
+  if (!cur_timed() && heap_bytes_free() > 9000) {
     const RepModel *m = rep_model_current();
     if (rep_model_has(m, mv)) {
       const int16_t *xyz = NULL;

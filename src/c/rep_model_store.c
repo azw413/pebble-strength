@@ -1,4 +1,5 @@
 #include "rep_model_store.h"
+#include "rep_model_default.h"
 #include <string.h>
 
 #define PERSIST_RM_BLOB 70
@@ -37,6 +38,24 @@ static bool parse(const uint8_t *b, uint16_t len) {
   return true;
 }
 
+static void load_default(void) {
+  // Compiled-in baseline (rep_model_default.h) so the model is present right
+  // after a reinstall — persist is wiped then, and the rail may not have
+  // re-synced before the next workout. A downloaded model overrides this.
+  RepModel m;
+  memset(&m, 0, sizeof m);
+  m.feature_version = REP_MODEL_DEFAULT_FVER;
+  m.model_version = REP_MODEL_DEFAULT_MVER;
+  for (int i = 0; i < REP_NFEAT; i++) m.weight_q16[i] = REP_MODEL_DEFAULT_WEIGHT_Q16[i];
+  m.bias_q16 = REP_MODEL_DEFAULT_BIAS_Q16;
+  uint8_t mc = REP_MODEL_DEFAULT_MCOUNT;
+  if (mc > sizeof m.movements) mc = sizeof m.movements;
+  memcpy(m.movements, REP_MODEL_DEFAULT_MOVEMENTS, mc);
+  m.movement_count = mc;
+  m.present = true;
+  s_model = m;
+}
+
 void rep_model_store_init(void) {
   s_model.present = false;
   if (persist_exists(PERSIST_RM_BLOB)) {
@@ -46,6 +65,7 @@ void rep_model_store_init(void) {
       parse(s_blob, (uint16_t)size);
     }
   }
+  if (!s_model.present) load_default();  // no synced model yet -> use the baseline
 }
 
 const RepModel *rep_model_current(void) { return &s_model; }
